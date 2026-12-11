@@ -34,7 +34,7 @@ class CalibratingKeyboardService : InputMethodService(), KeyboardView.Listener {
     private var shifted = false
     private var dirty = false
     private var previewing = false
-    private var hint: TextView? = null
+    private var hintView: TextView? = null
 
     private val dp get() = resources.displayMetrics.density
     private val handler = Handler(Looper.getMainLooper())
@@ -100,7 +100,7 @@ class CalibratingKeyboardService : InputMethodService(), KeyboardView.Listener {
                 setTextColor(theme.text)
                 alpha = 0.7f
                 textSize = 12f
-                hint = this
+                hintView = this
             }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             addView(TextView(context).apply {
                 text = "⚙"
@@ -129,7 +129,7 @@ class CalibratingKeyboardService : InputMethodService(), KeyboardView.Listener {
         previewing = on
         keyboard?.apply { showLearned = on; interactive = !on }
         settingsPanel?.visibility = View.GONE
-        hint?.text = when {
+        hintView?.text = when {
             on -> "Viewing your adjustments — tap ⚙ to go back to typing"
             model.sampleCount == 0.0 -> "Not calibrated yet — tap ⚙ to start"
             else -> ""
