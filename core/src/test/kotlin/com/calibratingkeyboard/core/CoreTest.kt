@@ -30,6 +30,26 @@ class CoreTest {
         return ok.toDouble() / n
     }
 
+    @Test fun typingTestShowsCalibratedKeyboardMakesFewerMistakes() {
+        val user = FakeUser(biasX = 0.30, biasY = 0.40, noise = 0.16, seed = 11)
+        val model = TouchModel()
+        val cal = CalibrationSession(model, seed = 1)
+        repeat(450) { val (x, y) = user.tap(cal.expected); cal.onTouch(x, y) }
+        val before = model.serialize()
+
+        val test = TypingTest(seed = 2)
+        var n = 0
+        while (!test.finished) { val (x, y) = user.tap(test.expected); test.onTouch(x, y); n++ }
+        assertEquals(test.totalTaps, n)
+        assertEquals(n, test.taps.size)
+        assertEquals(before, model.serialize(), "test must not train the model")
+
+        val c = test.compare(model)
+        println("typing test: ${c.regularMistakes}/${c.taps} regular vs ${c.calibratedMistakes}/${c.taps} calibrated, reduction=${c.reduction}, fixes=${c.topFixes}")
+        assertTrue(c.calibratedMistakes < c.regularMistakes)
+        assertEquals(c.regularMistakes - c.calibratedMistakes, c.fixed - c.introduced)
+    }
+
     @Test fun layoutHasAll26Letters() {
         assertEquals(26, KeyboardLayout.letters.size)
         assertEquals(26, KeyboardLayout.letters.map { it.char!! }.toSet().size)

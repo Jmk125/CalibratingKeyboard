@@ -20,6 +20,7 @@ class MainActivity : Activity() {
     private lateinit var store: ModelStore
     private lateinit var status: TextView
     private lateinit var summary: TextView
+    private lateinit var history: TextView
     private lateinit var preview: KeyboardView
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -54,6 +55,12 @@ class MainActivity : Activity() {
         })
         status = body("")
         col.addView(status)
+        col.addView(body("4. Test it: type a few fresh phrases and see how many mistakes calibration saves versus a regular keyboard."))
+        col.addView(button("Run typing test") {
+            startActivity(Intent(this, TypingTestActivity::class.java))
+        })
+        history = body("")
+        col.addView(history)
 
         col.addView(title("Your adjustments").apply { textSize = 18f; setPadding(0, pad, 0, 0) })
         summary = body("")
@@ -99,6 +106,12 @@ class MainActivity : Activity() {
         preview.model = model
         preview.theme = store.theme
         preview.invalidate()
+        history.text = store.results().takeLast(5).reversed().joinToString("\n") { r ->
+            val reg = "%.1f".format(100.0 * r.regular / r.taps)
+            val cal = "%.1f".format(100.0 * r.calibrated / r.taps)
+            val cut = if (r.regular > 0) "  (${((r.regular - r.calibrated) * 100.0 / r.regular).roundToInt()}% fewer)" else ""
+            "${java.text.DateFormat.getDateInstance(java.text.DateFormat.SHORT).format(r.time)}: regular $reg% → calibrated $cal% mistakes over ${r.taps} taps$cut"
+        }.let { if (it.isEmpty()) "" else "Test history:\n$it" }
         val (gx, gy) = model.globalOffset()
         summary.text = if (n == 0) "Nothing learned yet. Calibrate, and your adjustments will show here." else
             "On average your taps land ${(abs(gx) * 100).roundToInt()}% of a key ${if (gx >= 0) "right" else "left"} " +

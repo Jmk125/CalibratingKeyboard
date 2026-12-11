@@ -1,13 +1,10 @@
 package com.calibratingkeyboard.app
 
 import android.app.Activity
+import android.content.Intent
 import android.graphics.Typeface
 import android.os.Bundle
-import android.text.Spannable
-import android.text.SpannableString
-import android.text.style.BackgroundColorSpan
-import android.text.style.ForegroundColorSpan
-import android.view.Gravity
+import android.view.View
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -16,7 +13,7 @@ import com.calibratingkeyboard.core.KeyShape
 import com.calibratingkeyboard.core.TouchModel
 
 /**
- * Shows a phrase and highlights the next letter. Tap where you *think* that key is.
+ * Shows a phrase and highlights the next key. Tap where you *think* that key is.
  * Every tap teaches the model. (Adjustments are hidden here so they don't influence you.)
  */
 class CalibrationActivity : Activity(), KeyboardView.Listener {
@@ -34,38 +31,40 @@ class CalibrationActivity : Activity(), KeyboardView.Listener {
         session = CalibrationSession(model)
 
         val pad = (16 * resources.displayMetrics.density).toInt()
-        val root = LinearLayout(this).apply {
+
+        // Everything above the keyboard is padded; the keyboard itself is edge-to-edge,
+        // exactly as wide as the real one.
+        val top = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(pad, pad, pad, pad)
         }
-
-        root.addView(TextView(this).apply {
-            text = "Calibration"
-            textSize = 24f
-            typeface = Typeface.DEFAULT_BOLD
+        top.addView(TextView(this).apply {
+            text = "Calibration"; textSize = 24f; typeface = Typeface.DEFAULT_BOLD
         })
-        root.addView(TextView(this).apply {
+        top.addView(TextView(this).apply {
             text = "Tap each highlighted key — letters, spaces, commas and full stops — the way you " +
                 "normally would. Don't try to correct for the screen; hold the phone how you usually " +
-                "type."
-            setPadding(0, pad / 2, 0, pad)
+                "type. You can check your adjustments afterwards on the main screen."
+            setPadding(0, pad / 2, 0, pad / 2)
         })
-
         phraseView = TextView(this).apply {
-            textSize = 22f
-            typeface = Typeface.MONOSPACE
-            setPadding(0, pad, 0, pad)
+            textSize = 22f; typeface = Typeface.MONOSPACE; setPadding(0, pad / 2, 0, pad / 2)
         }
-        root.addView(phraseView)
-
-        statusView = TextView(this).apply { setPadding(0, 0, 0, pad) }
-        root.addView(statusView)
-
-        root.addView(LinearLayout(this).apply {
+        top.addView(phraseView)
+        statusView = TextView(this).apply { setPadding(0, 0, 0, pad / 2) }
+        top.addView(statusView)
+        top.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             addView(Button(this@CalibrationActivity).apply {
-                text = "Done"
-                setOnClickListener { finish() }
+                text = "Done"; setOnClickListener { finish() }
+            })
+            addView(Button(this@CalibrationActivity).apply {
+                text = "Test it"
+                setOnClickListener {
+                    store.save(model)
+                    startActivity(Intent(this@CalibrationActivity, TypingTestActivity::class.java))
+                    finish()
+                }
             })
             addView(Button(this@CalibrationActivity).apply {
                 text = "Start over"
@@ -77,16 +76,13 @@ class CalibrationActivity : Activity(), KeyboardView.Listener {
             })
         })
 
-        // Push the keyboard to the bottom like a real one.
-        root.addView(android.view.View(this), LinearLayout.LayoutParams(0, 0, 1f))
+        keyboard = KeyboardView(this, model, store.theme).apply { listener = this@CalibrationActivity }
 
-        keyboard = KeyboardView(this, model, store.theme).apply {
-            listener = this@CalibrationActivity
-        }
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(top)
+        root.addView(View(this), LinearLayout.LayoutParams(0, 0, 1f)) // pushes the keyboard to the bottom
         root.addView(keyboard, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { gravity = Gravity.BOTTOM })
-
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         setContentView(root)
         refresh()
     }
@@ -100,14 +96,9 @@ class CalibrationActivity : Activity(), KeyboardView.Listener {
     override fun onKeyUp(pointerId: Int, key: KeyShape) {}
 
     private fun refresh() {
-        val s = SpannableString(session.phrase)
-        val i = session.position
-        s.setSpan(ForegroundColorSpan(0xFF888888.toInt()), 0, i, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
-        s.setSpan(BackgroundColorSpan(0xFFFFC857.toInt()), i, i + 1, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
-        phraseView.text = s
+        phraseView.text = highlightedPhrase(session.phrase, session.position)
         keyboard.target = session.expected
         statusView.text = "Phrases done: ${session.completedPhrases}   ·   taps learned: ${model.sampleCount.toInt()}"
-        keyboard.invalidate()
     }
 
     override fun onPause() {

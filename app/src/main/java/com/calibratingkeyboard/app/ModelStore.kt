@@ -25,11 +25,25 @@ class ModelStore(context: Context) {
         get() = prefs.getInt(KEY_THEME, 0).coerceIn(0, THEMES.size - 1)
         set(v) { prefs.edit().putInt(KEY_THEME, v).apply() }
 
+    data class TestResult(val time: Long, val taps: Int, val regular: Int, val calibrated: Int)
+
+    /** Past typing-test results, newest last (the last 20 are kept). */
+    fun results(): List<TestResult> = (prefs.getString(KEY_RESULTS, "") ?: "").split(';').mapNotNull { r ->
+        val p = r.split(',')
+        if (p.size != 4) null else runCatching { TestResult(p[0].toLong(), p[1].toInt(), p[2].toInt(), p[3].toInt()) }.getOrNull()
+    }
+
+    fun addResult(taps: Int, regular: Int, calibrated: Int) {
+        val all = (results() + TestResult(System.currentTimeMillis(), taps, regular, calibrated)).takeLast(20)
+        prefs.edit().putString(KEY_RESULTS, all.joinToString(";") { "${it.time},${it.taps},${it.regular},${it.calibrated}" }).apply()
+    }
+
     val theme: Theme get() = THEMES[themeIndex]
 
     private companion object {
         const val KEY_MODEL = "model"
         const val KEY_PASSIVE = "passive"
         const val KEY_THEME = "theme"
+        const val KEY_RESULTS = "results"
     }
 }

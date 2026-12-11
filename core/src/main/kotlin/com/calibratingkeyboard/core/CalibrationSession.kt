@@ -21,7 +21,7 @@ class CalibrationSession(
     val position: Int get() = pos
 
     /** Learn id of the key to tap next ("a", "space", "comma", "period"...). */
-    val expected: String get() = idFor(phrase[pos])!!
+    val expected: String get() = targetId(phrase[pos])!!
 
     /** Number of phrases fully completed. */
     var completedPhrases = 0
@@ -47,17 +47,9 @@ class CalibrationSession(
                 phraseIndex++
                 pos = 0
             }
-            if (idFor(phrase[pos]) != null) return
+            if (targetId(phrase[pos]) != null) return
             pos++
         }
-    }
-
-    private fun idFor(c: Char): String? = when {
-        c in 'a'..'z' -> c.toString()
-        c == ' ' -> "space"
-        c == ',' -> "comma"
-        c == '.' -> "period"
-        else -> null
     }
 
     companion object {
@@ -76,4 +68,13 @@ class CalibrationSession(
             "maybe not, but then again, maybe so.",
         )
     }
+}
+
+/** The key id to tap for a character in a calibration/test phrase, or null if it's not tappable. */
+internal fun targetId(c: Char): String? = when {
+    c in 'a'..'z' -> c.toString()
+    c == ' ' -> "space"
+    c == ',' -> "comma"
+    c == '.' -> "period"
+    else -> null
 }
