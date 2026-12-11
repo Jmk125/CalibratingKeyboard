@@ -21,11 +21,6 @@ class ModelStore(context: Context) {
         get() = prefs.getBoolean(KEY_PASSIVE, true)
         set(v) { prefs.edit().putBoolean(KEY_PASSIVE, v).apply() }
 
-    /** Draw where each key's touch area has moved, on the live keyboard. */
-    var showAdjustments: Boolean
-        get() = prefs.getBoolean(KEY_SHOW, false)
-        set(v) { prefs.edit().putBoolean(KEY_SHOW, v).apply() }
-
     var themeIndex: Int
         get() = prefs.getInt(KEY_THEME, 0).coerceIn(0, THEMES.size - 1)
         set(v) { prefs.edit().putInt(KEY_THEME, v).apply() }
@@ -35,7 +30,6 @@ class ModelStore(context: Context) {
     private companion object {
         const val KEY_MODEL = "model"
         const val KEY_PASSIVE = "passive"
-        const val KEY_SHOW = "show"
         const val KEY_THEME = "theme"
     }
 }

@@ -17,7 +17,7 @@ import com.calibratingkeyboard.core.TouchModel
 
 /**
  * Shows a phrase and highlights the next letter. Tap where you *think* that key is.
- * Every tap teaches the model; the red dots show where each key's touches are now expected.
+ * Every tap teaches the model. (Adjustments are hidden here so they don't influence you.)
  */
 class CalibrationActivity : Activity(), KeyboardView.Listener {
     private lateinit var store: ModelStore
@@ -47,7 +47,7 @@ class CalibrationActivity : Activity(), KeyboardView.Listener {
         root.addView(TextView(this).apply {
             text = "Tap each highlighted key — letters, spaces, commas and full stops — the way you " +
                 "normally would. Don't try to correct for the screen; hold the phone how you usually " +
-                "type. The outlines and dots show where the keyboard now expects your taps."
+                "type."
             setPadding(0, pad / 2, 0, pad)
         })
 
@@ -82,7 +82,6 @@ class CalibrationActivity : Activity(), KeyboardView.Listener {
 
         keyboard = KeyboardView(this, model, store.theme).apply {
             listener = this@CalibrationActivity
-            showLearned = true
         }
         root.addView(keyboard, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT

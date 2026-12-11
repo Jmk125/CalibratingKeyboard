@@ -33,6 +33,8 @@ class CalibratingKeyboardService : InputMethodService(), KeyboardView.Listener {
     private var layer = Layer.LETTERS
     private var shifted = false
     private var dirty = false
+    private var previewing = false
+    private var hint: TextView? = null
 
     private val dp get() = resources.displayMetrics.density
     private val handler = Handler(Looper.getMainLooper())
@@ -74,7 +76,6 @@ class CalibratingKeyboardService : InputMethodService(), KeyboardView.Listener {
 
         val kb = KeyboardView(this, model, theme).apply {
             listener = this@CalibratingKeyboardService
-            showLearned = store.showAdjustments
             layer = this@CalibratingKeyboardService.layer
             shifted = this@CalibratingKeyboardService.shifted
         }
@@ -99,6 +100,7 @@ class CalibratingKeyboardService : InputMethodService(), KeyboardView.Listener {
                 setTextColor(theme.text)
                 alpha = 0.7f
                 textSize = 12f
+                hint = this
             }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             addView(TextView(context).apply {
                 text = "⚙"
@@ -117,8 +119,21 @@ class CalibratingKeyboardService : InputMethodService(), KeyboardView.Listener {
     }
 
     private fun togglePanel() {
+        if (previewing) { setPreview(false); return }
         val p = settingsPanel ?: return
         p.visibility = if (p.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+    }
+
+    /** Read-only look at where your keys' touch areas sit. Typing is disabled while it's on. */
+    private fun setPreview(on: Boolean) {
+        previewing = on
+        keyboard?.apply { showLearned = on; interactive = !on }
+        settingsPanel?.visibility = View.GONE
+        hint?.text = when {
+            on -> "Viewing your adjustments — tap ⚙ to go back to typing"
+            model.sampleCount == 0.0 -> "Not calibrated yet — tap ⚙ to start"
+            else -> ""
+        }
     }
 
     private fun chip(text: String, theme: Theme, selected: Boolean = false, onClick: () -> Unit) = Button(this).apply {
@@ -154,9 +169,7 @@ class CalibratingKeyboardService : InputMethodService(), KeyboardView.Listener {
             chip(t.name, theme, i == store.themeIndex) { store.themeIndex = i; refreshUi() }
         }.toTypedArray()))
         col.addView(row(
-            chip("Show my adjustments: " + if (store.showAdjustments) "ON" else "OFF", theme, store.showAdjustments) {
-                store.showAdjustments = !store.showAdjustments; refreshUi(keepPanel = true)
-            },
+            chip("View my adjustments", theme) { setPreview(true) },
             chip("Learn as I type: " + if (store.passiveLearning) "ON" else "OFF", theme, store.passiveLearning) {
                 store.passiveLearning = !store.passiveLearning; refreshUi(keepPanel = true)
             },
