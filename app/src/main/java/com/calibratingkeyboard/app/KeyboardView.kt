@@ -5,6 +5,9 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.os.Build
+import android.os.VibrationEffect
+import android.os.Vibrator
 import android.view.MotionEvent
 import android.view.View
 import com.calibratingkeyboard.core.Action
@@ -46,6 +49,21 @@ class KeyboardView(context: Context, var model: TouchModel, var theme: Theme = T
 
     /** If false the view only displays; it never reports touches. */
     var interactive = true
+
+    /** 0 = off, 1 = light, 2 = medium, 3 = strong. */
+    var haptic = ModelStore(context).haptic
+
+    @Suppress("DEPRECATION")
+    private val vibrator = context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+
+    @Suppress("DEPRECATION")
+    private fun buzz() {
+        val v = vibrator ?: return
+        if (haptic <= 0 || !v.hasVibrator()) return
+        val ms = longArrayOf(0, 8, 16, 28)[haptic]
+        val amp = intArrayOf(0, 60, 130, 230)[haptic]
+        if (Build.VERSION.SDK_INT >= 26) v.vibrate(VibrationEffect.createOneShot(ms, amp)) else v.vibrate(ms)
+    }
 
     private val pressed = HashMap<Int, KeyShape>()
     private var flashId: String? = null
@@ -116,6 +134,7 @@ class KeyboardView(context: Context, var model: TouchModel, var theme: Theme = T
                 val uy = e.getY(i) / unit.toDouble()
                 val key = KeyboardDecoder(model).decode(layer, ux, uy)
                 pressed[id] = key
+                buzz()
                 flashId = key.id
                 invalidate()
                 listener?.onKeyDown(id, key, ux, uy)

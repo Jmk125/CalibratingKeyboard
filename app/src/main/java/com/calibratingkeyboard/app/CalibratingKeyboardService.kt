@@ -175,6 +175,18 @@ class CalibratingKeyboardService : InputMethodService(), KeyboardView.Listener {
             },
         ))
         col.addView(row(
+            chip("Vibration: " + listOf("Off", "Light", "Medium", "Strong")[store.haptic], theme) {
+                store.haptic = (store.haptic + 1) % 4
+                keyboard?.haptic = store.haptic
+                keyboard?.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+                refreshUi(keepPanel = true)
+            },
+            chip("Adjust keys", theme) {
+                if (dirty) { store.save(model); dirty = false }
+                startActivity(Intent(this, ManualAdjustActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            },
+        ))
+        col.addView(row(
             chip("Recalibrate", theme) {
                 if (dirty) { store.save(model); dirty = false }
                 startActivity(Intent(this, CalibrationActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

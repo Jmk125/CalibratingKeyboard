@@ -13,6 +13,17 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+      - name: Use stable signing key (if configured)
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/app.keystore"
+            echo "KEYSTORE_PATH=$RUNNER_TEMP/app.keystore" >> "$GITHUB_ENV"
+            echo "KEYSTORE_PASSWORD=$KS_PASS" >> "$GITHUB_ENV"
+            echo "KEY_ALIAS=keyboard" >> "$GITHUB_ENV"
+          fi
       - name: Test core and build debug APK
         run: ./gradlew :core:test :app:assembleDebug --stacktrace
       - uses: actions/upload-artifact@v4

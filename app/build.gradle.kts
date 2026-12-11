@@ -15,6 +15,19 @@ android {
         versionName = "0.1"
     }
 
+    // Optional stable signing key, supplied by CI from a private secret (never committed). With a
+    // stable key, each new build installs over the old one and keeps your calibration. Without it,
+    // Android's auto-generated debug key is used, which changes between CI builds.
+    val ciKeystore = System.getenv("KEYSTORE_PATH")
+    if (ciKeystore != null) {
+        signingConfigs.getByName("debug") {
+            storeFile = file(ciKeystore)
+            storePassword = System.getenv("KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("KEY_ALIAS")
+            keyPassword = System.getenv("KEYSTORE_PASSWORD")
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false

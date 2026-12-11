@@ -60,6 +60,23 @@ class CoreTest {
         }
     }
 
+    @Test fun manualNudgeMovesKeyAndResetUndoesIt() {
+        val model = TouchModel()
+        model.nudge("b", 0.2, -0.1)
+        val (dx, dy) = model.offset("b")
+        assertEquals(0.2, dx, 0.02)
+        assertEquals(-0.1, dy, 0.02)
+        model.nudge("b", 0.1, 0.0)
+        assertEquals(0.3, model.offset("b").first, 0.03)
+        // other keys are barely affected
+        assertTrue(kotlin.math.abs(model.offset("q").first) < 0.05)
+        model.resetKey("b")
+        assertEquals(0.0, model.offset("b").first, 0.05)
+        // huge nudges stay bounded
+        repeat(100) { model.nudge("g", 0.2, 0.0) }
+        assertTrue(model.offset("g").first <= 0.71)
+    }
+
     @Test fun layoutHasAll26Letters() {
         assertEquals(26, KeyboardLayout.letters.size)
         assertEquals(26, KeyboardLayout.letters.map { it.char!! }.toSet().size)

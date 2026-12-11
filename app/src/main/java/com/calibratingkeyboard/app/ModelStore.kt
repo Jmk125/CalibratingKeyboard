@@ -38,12 +38,18 @@ class ModelStore(context: Context) {
         prefs.edit().putString(KEY_RESULTS, all.joinToString(";") { "${it.time},${it.taps},${it.regular},${it.calibrated}" }).apply()
     }
 
+    /** Vibration on key press: 0 = off, 1 = light, 2 = medium, 3 = strong. */
+    var haptic: Int
+        get() = prefs.getInt(KEY_HAPTIC, 1).coerceIn(0, 3)
+        set(v) { prefs.edit().putInt(KEY_HAPTIC, v).apply() }
+
     val theme: Theme get() = THEMES[themeIndex]
 
     private companion object {
         const val KEY_MODEL = "model"
         const val KEY_PASSIVE = "passive"
         const val KEY_THEME = "theme"
+        const val KEY_HAPTIC = "haptic"
         const val KEY_RESULTS = "results"
     }
 }

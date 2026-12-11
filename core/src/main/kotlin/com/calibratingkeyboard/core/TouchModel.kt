@@ -59,6 +59,27 @@ class TouchModel(
 
     fun offset(char: Char) = offset(char.lowercaseChar().toString())
 
+    /**
+     * Manually move where a key listens for touches by ([dx], [dy]) key units, on top of whatever
+     * has been learned. (Later learning can still gradually pull it back, as it should if the
+     * manual change was wrong.)
+     */
+    fun nudge(id: String, dx: Double, dy: Double) {
+        if (KeyboardLayout.home(id) == null) return
+        val s = stats.getOrPut(id) { Stat() }
+        // Give the key enough weight that the change isn't diluted by shrinkage towards the global offset.
+        if (s.n < 8.0) { global.n += 8.0 - s.n; s.n = 8.0 }
+        val k = (s.n + priorStrength) / s.n
+        s.dx += dx * k
+        s.dy += dy * k
+        val len = hypot(s.dx, s.dy)
+        val cap = maxOffset * 1.5
+        if (len > cap) { s.dx *= cap / len; s.dy *= cap / len }
+    }
+
+    /** Forget everything specific to one key (it falls back to your overall tendency). */
+    fun resetKey(id: String) { stats.remove(id) }
+
     /** Your overall tendency across all keys, in key units (shrunk towards zero while data is thin). */
     fun globalOffset(): Pair<Double, Double> {
         val f = global.n / (global.n + 6.0)

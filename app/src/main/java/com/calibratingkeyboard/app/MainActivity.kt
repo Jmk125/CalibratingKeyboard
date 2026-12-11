@@ -6,7 +6,12 @@ import android.graphics.Typeface
 import android.os.Bundle
 import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.widget.Button
+import android.widget.Toast
+import com.calibratingkeyboard.core.TouchModel
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -77,6 +82,23 @@ class MainActivity : Activity() {
             setOnCheckedChangeListener { _, on -> preview.exaggerate = if (on) 3.0 else 1.0 }
         })
         col.addView(body("Outlined boxes and dots show where each key's touch area now sits compared with where the key is drawn."))
+
+        col.addView(button("Adjust individual keys by hand") {
+            startActivity(Intent(this, ManualAdjustActivity::class.java))
+        })
+        col.addView(body("Back up: uninstalling the app erases your calibration. Copy it first, then paste it back after reinstalling."))
+        col.addView(button("Copy my calibration") {
+            val clip = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            clip.setPrimaryClip(ClipData.newPlainText("keyboard calibration", store.load().serialize()))
+            Toast.makeText(this, "Copied — paste it into a note to keep it", Toast.LENGTH_LONG).show()
+        })
+        col.addView(button("Paste calibration") {
+            val clip = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            val text = clip.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString()
+            val m = TouchModel().also { it.load(text) }
+            if (m.sampleCount > 0) { store.save(m); refreshStatus(); Toast.makeText(this, "Calibration restored", Toast.LENGTH_SHORT).show() }
+            else Toast.makeText(this, "No calibration found on the clipboard", Toast.LENGTH_LONG).show()
+        })
 
         col.addView(CheckBox(this).apply {
             text = "Keep learning while I type (uses backspace corrections)"
