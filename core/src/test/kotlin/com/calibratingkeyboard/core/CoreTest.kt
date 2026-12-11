@@ -10,34 +10,35 @@ class CoreTest {
     /** A synthetic user whose touches are systematically shifted and noisy. */
     private class FakeUser(val biasX: Double, val biasY: Double, val noise: Double, seed: Long) {
         private val rnd = Random(seed)
-        fun tap(c: Char): Pair<Double, Double> {
-            val k = KeyboardLayout.letter(c)!!
+        fun tap(c: Char) = tap(c.toString())
+        fun tap(id: String): Pair<Double, Double> {
+            val k = KeyboardLayout.home(id)!!
             return k.cx + biasX + rnd.nextGaussian() * noise to k.cy + biasY + rnd.nextGaussian() * noise
         }
     }
 
     private fun accuracy(model: TouchModel, user: FakeUser, n: Int = 3000): Double {
         val dec = KeyboardDecoder(model)
-        val letters = KeyboardLayout.letters.map { it.char }
+        val letters = KeyboardLayout.letters.map { it.char!! }
         val rnd = Random(99)
         var ok = 0
         repeat(n) {
             val c = letters[rnd.nextInt(letters.size)]
             val (x, y) = user.tap(c)
-            if (dec.decode(x, y) == Hit.Letter(c)) ok++
+            if (dec.decode(Layer.LETTERS, x, y).id == c.toString()) ok++
         }
         return ok.toDouble() / n
     }
 
     @Test fun layoutHasAll26Letters() {
         assertEquals(26, KeyboardLayout.letters.size)
-        assertEquals(26, KeyboardLayout.letters.map { it.char }.toSet().size)
+        assertEquals(26, KeyboardLayout.letters.map { it.char!! }.toSet().size)
     }
 
     @Test fun untrainedModelBehavesLikeNormalKeyboard() {
         val dec = KeyboardDecoder(TouchModel())
-        for (k in KeyboardLayout.letters) assertEquals(Hit.Letter(k.char), dec.decode(k.cx, k.cy))
-        assertEquals(Hit.Special(KeyboardLayout.SPACE), dec.decode(4.0, 3.5 * KeyboardLayout.ROW_PITCH))
+        for (layer in Layer.values()) for (k in KeyboardLayout.keys(layer)) assertEquals(k.id, dec.decode(layer, k.cx, k.cy).id)
+        assertEquals("space", dec.decode(Layer.LETTERS, 4.0, 3.5 * KeyboardLayout.ROW_PITCH).id)
     }
 
     @Test fun calibrationImprovesAccuracyForBiasedUser() {
@@ -55,10 +56,47 @@ class CoreTest {
         assertTrue(after > 0.9)
     }
 
+    @Test fun spaceBarLearnsAndBoundaryMoves() {
+        // A user who taps the space bar too high, landing in the row of B/N.
+        val space = KeyboardLayout.home("space")!!
+        val rnd = Random(4)
+        val model = TouchModel()
+        val dec = KeyboardDecoder(model)
+        fun tapY() = space.cy - 0.62 + rnd.nextGaussian() * 0.08
+        fun missRate(): Double {
+            var miss = 0
+            repeat(500) { if (dec.decode(Layer.LETTERS, 4.5 + rnd.nextGaussian(), tapY()).id != "space") miss++ }
+            return miss / 500.0
+        }
+        val before = missRate()
+        repeat(40) { model.learn("space", 4.5 + rnd.nextGaussian(), tapY()) }
+        val after = missRate()
+        println("space miss before=$before after=$after")
+        assertTrue(after < before / 2, "space misses should drop: $before -> $after")
+    }
+
+    @Test fun symbolKeysShareOffsetsWithLettersInSamePosition() {
+        val model = TouchModel()
+        val q = KeyboardLayout.letter('q')!!
+        repeat(20) { model.learn('q', q.cx + 0.3, q.cy) }
+        val one = KeyboardLayout.keys(Layer.SYMBOLS).first { it.id == "1" }
+        assertEquals(model.offset('q'), model.offset(one.learnId))
+    }
+
+    @Test fun layersAreComplete() {
+        for (l in Layer.values()) {
+            val ids = KeyboardLayout.keys(l).map { it.id }
+            assertEquals(ids.size, ids.toSet().size, "duplicate ids in $l")
+            for (must in listOf("space", "enter", "backspace", "comma", "period")) assertTrue(must in ids)
+        }
+        assertTrue(KeyboardLayout.keys(Layer.SYMBOLS).any { it.id == "?" })
+        assertTrue(KeyboardLayout.keys(Layer.SYMBOLS).any { it.id == "!" })
+    }
+
     @Test fun learnedOffsetMatchesUserBias() {
         val user = FakeUser(0.2, -0.3, 0.05, 2)
         val model = TouchModel()
-        repeat(200) { for (k in KeyboardLayout.letters) { val (x, y) = user.tap(k.char); model.learn(k.char, x, y) } }
+        repeat(200) { for (k in KeyboardLayout.letters) { val (x, y) = user.tap(k.char!!); model.learn(k.char!!, x, y) } }
         val (dx, dy) = model.offset('g')
         assertEquals(0.2, dx, 0.05)
         assertEquals(-0.3, dy, 0.05)
@@ -93,9 +131,9 @@ class CoreTest {
         val n = KeyboardLayout.letter('n')!!
         repeat(30) {
             // User aims at B but lands on N's area, deletes, taps B properly.
-            p.onLetter('n', n.cx - 0.2, n.cy)
+            p.onKey("n", n.cx - 0.2, n.cy)
             p.onBackspace()
-            p.onLetter('b', b.cx, b.cy)
+            p.onKey("b", b.cx, b.cy)
         }
         assertTrue(model.sampleCount > 0)
         assertTrue(model.offset('b').first > 0.2, "b should shift right toward where taps land")
@@ -104,18 +142,21 @@ class CoreTest {
     @Test fun passiveLearnerIgnoresDistantCorrections() {
         val model = TouchModel()
         val p = PassiveLearner(model)
-        p.onLetter('q', 0.5, 0.6); p.onBackspace(); p.onLetter('m', 8.0, 3.0)
+        p.onKey("q", 0.5, 0.6); p.onBackspace(); p.onKey("m", 8.0, 3.0)
         assertEquals(0.0, model.sampleCount)
     }
 
-    @Test fun calibrationSessionWalksThroughPhraseSkippingSpaces() {
+    @Test fun calibrationSessionWalksThroughPhrase() {
         val model = TouchModel()
         val s = CalibrationSession(model, listOf("a b"), seed = 1)
-        assertEquals('a', s.expected)
+        assertEquals("a", s.expected)
         val a = KeyboardLayout.letter('a')!!
         assertTrue(s.onTouch(a.cx, a.cy))
-        assertEquals('b', s.expected)
-        assertFalse(s.onTouch(0.0, 0.0), "wild tap rejected, same letter requested")
-        assertEquals('b', s.expected)
+        assertEquals("space", s.expected)
+        val sp = KeyboardLayout.home("space")!!
+        assertTrue(s.onTouch(sp.cx, sp.cy))
+        assertEquals("b", s.expected)
+        assertFalse(s.onTouch(0.0, 0.0), "wild tap rejected, same key requested")
+        assertEquals("b", s.expected)
     }
 }

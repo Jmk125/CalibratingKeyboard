@@ -7,57 +7,54 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.view.MotionEvent
 import android.view.View
+import com.calibratingkeyboard.core.Action
+import com.calibratingkeyboard.core.KeyShape
 import com.calibratingkeyboard.core.KeyboardDecoder
 import com.calibratingkeyboard.core.KeyboardLayout
-import com.calibratingkeyboard.core.Hit
+import com.calibratingkeyboard.core.Layer
 import com.calibratingkeyboard.core.TouchModel
 
 /**
  * Draws the keyboard at its normal (nominal) key positions, and reports touches in
  * "key units" so the learned model can decide which key was meant.
  */
-class KeyboardView(context: Context, private val model: TouchModel) : View(context) {
+class KeyboardView(context: Context, var model: TouchModel, var theme: Theme = THEMES[0]) : View(context) {
 
     interface Listener {
-        /** A finger went down at ([ux], [uy]) key units; [hit] is what the model decoded. */
-        fun onKeyDown(pointerId: Int, hit: Hit, ux: Double, uy: Double)
-        fun onKeyUp(pointerId: Int, hit: Hit)
+        /** A finger went down at ([ux], [uy]) key units; [key] is what the model decoded. */
+        fun onKeyDown(pointerId: Int, key: KeyShape, ux: Double, uy: Double)
+        fun onKeyUp(pointerId: Int, key: KeyShape)
     }
 
     var listener: Listener? = null
+    var layer = Layer.LETTERS
+        set(v) { field = v; invalidate() }
     var shifted = false
         set(v) { field = v; invalidate() }
 
-    /** Draw a dot where each key's touches are learned to land, so you can see the effect. */
+    /** Draw an outline + dot where each key's touches are now expected to land. */
     var showLearned = false
         set(v) { field = v; invalidate() }
 
-    /** Outline this letter (used by calibration mode to show which key to tap). */
-    var target: Char? = null
+    /** Multiplies the drawn adjustment so small shifts are easy to see (1 = true scale). */
+    var exaggerate = 1.0
         set(v) { field = v; invalidate() }
 
-    /** If true the view shows keys but never reports touches as input. */
+    /** Outline the key with this id (used by calibration to show what to tap). */
+    var target: String? = null
+        set(v) { field = v; invalidate() }
+
+    /** If false the view only displays; it never reports touches. */
     var interactive = true
 
-    private val decoder = KeyboardDecoder(model)
-    private val pressed = HashMap<Int, Hit>()   // pointerId -> decoded key currently held
-    private var flashChar: Char? = null
+    private val pressed = HashMap<Int, KeyShape>()
     private var flashId: String? = null
 
     private val dp = resources.displayMetrics.density
-    private val keyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF3A3F47.toInt() }
-    private val specialPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF2A2E34.toInt() }
-    private val pressPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF6C8EF5.toInt() }
-    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFFEEEEEE.toInt(); textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT
-    }
-    private val targetPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFFFFC857.toInt(); style = Paint.Style.STROKE; strokeWidth = 3 * dp
-    }
-    private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFF5A5F.toInt() }
-    private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0x99FF5A5F.toInt(); strokeWidth = 2 * dp
-    }
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT }
+    private val outline = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val dot = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rect = RectF()
 
     private val unit get() = width / KeyboardLayout.WIDTH.toFloat()
@@ -72,35 +69,39 @@ class KeyboardView(context: Context, private val model: TouchModel) : View(conte
         val u = unit
         val pad = 0.06f * u
         val radius = 0.12f * u
-        textPaint.textSize = 0.5f * u
+        canvas.drawColor(theme.bg)
+        textPaint.color = theme.text
 
-        for (k in KeyboardLayout.letters) {
-            rect.set(
-                ((k.cx - 0.5) * u).toFloat() + pad, ((k.cy - KeyboardLayout.ROW_PITCH / 2) * u).toFloat() + pad,
-                ((k.cx + 0.5) * u).toFloat() - pad, ((k.cy + KeyboardLayout.ROW_PITCH / 2) * u).toFloat() - pad,
-            )
-            canvas.drawRoundRect(rect, radius, radius, if (flashChar == k.char) pressPaint else keyPaint)
-            if (target == k.char) canvas.drawRoundRect(rect, radius, radius, targetPaint)
-            val label = if (shifted) k.char.uppercaseChar() else k.char
-            canvas.drawText(label.toString(), rect.centerX(), rect.centerY() + textPaint.textSize / 3, textPaint)
-        }
-        for (s in KeyboardLayout.specials) {
-            rect.set(
-                (s.x0 * u).toFloat() + pad, (s.y0 * u).toFloat() + pad,
-                (s.x1 * u).toFloat() - pad, (s.y1 * u).toFloat() - pad,
-            )
-            canvas.drawRoundRect(rect, radius, radius, if (flashId == s.id) pressPaint else specialPaint)
-            if (s.id == KeyboardLayout.SHIFT && shifted) canvas.drawRoundRect(rect, radius, radius, targetPaint)
-            canvas.drawText(s.label, rect.centerX(), rect.centerY() + textPaint.textSize / 3, textPaint)
+        for (k in KeyboardLayout.keys(layer)) {
+            rect.set((k.x0 * u).toFloat() + pad, (k.y0 * u).toFloat() + pad, (k.x1 * u).toFloat() - pad, (k.y1 * u).toFloat() - pad)
+            fill.color = when {
+                flashId == k.id -> theme.pressed
+                k.action != null -> theme.action
+                else -> theme.key
+            }
+            canvas.drawRoundRect(rect, radius, radius, fill)
+
+            outline.color = theme.pressed
+            outline.strokeWidth = 3 * dp
+            if (target == k.id) canvas.drawRoundRect(rect, radius, radius, outline.apply { color = 0xFFFFC857.toInt() })
+            if (k.action == Action.SHIFT && shifted) canvas.drawRoundRect(rect, radius, radius, outline.apply { color = theme.pressed })
+
+            textPaint.textSize = if (k.label.length > 1) 0.32f * u else 0.5f * u
+            val label = if (shifted && layer == Layer.LETTERS && k.char != null) k.label.uppercase() else k.label
+            canvas.drawText(label, rect.centerX(), rect.centerY() + textPaint.textSize / 3, textPaint)
         }
 
         if (showLearned) {
-            for (k in KeyboardLayout.letters) {
-                val (lx, ly) = model.learnedCenter(k.char)
-                val x0 = (k.cx * u).toFloat(); val y0 = (k.cy * u).toFloat()
-                val x1 = (lx * u).toFloat(); val y1 = (ly * u).toFloat()
-                canvas.drawLine(x0, y0, x1, y1, linePaint)
-                canvas.drawCircle(x1, y1, 0.08f * u, dotPaint)
+            outline.color = theme.accent
+            outline.strokeWidth = 1.5f * dp
+            dot.color = theme.accent
+            for (k in KeyboardLayout.keys(layer)) {
+                val (off_x, off_y) = model.offset(k.learnId)
+                val cx = ((k.cx + off_x * exaggerate) * u).toFloat()
+                val cy = ((k.cy + off_y * exaggerate) * u).toFloat()
+                rect.set(cx - (k.hw * u).toFloat() + pad, cy - (k.hh * u).toFloat() + pad, cx + (k.hw * u).toFloat() - pad, cy + (k.hh * u).toFloat() - pad)
+                canvas.drawRoundRect(rect, radius, radius, outline)
+                canvas.drawCircle(cx, cy, 0.07f * u, dot)
             }
         }
     }
@@ -113,10 +114,11 @@ class KeyboardView(context: Context, private val model: TouchModel) : View(conte
                 val id = e.getPointerId(i)
                 val ux = e.getX(i) / unit.toDouble()
                 val uy = e.getY(i) / unit.toDouble()
-                val hit = decoder.decode(ux, uy)
-                pressed[id] = hit
-                flash(hit)
-                listener?.onKeyDown(id, hit, ux, uy)
+                val key = KeyboardDecoder(model).decode(layer, ux, uy)
+                pressed[id] = key
+                flashId = key.id
+                invalidate()
+                listener?.onKeyDown(id, key, ux, uy)
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
                 val id = e.getPointerId(e.actionIndex)
@@ -124,7 +126,7 @@ class KeyboardView(context: Context, private val model: TouchModel) : View(conte
                 clearFlashSoon()
             }
             MotionEvent.ACTION_CANCEL -> {
-                for ((id, hit) in pressed) listener?.onKeyUp(id, hit)
+                for ((id, key) in pressed) listener?.onKeyUp(id, key)
                 pressed.clear()
                 clearFlashSoon()
             }
@@ -132,15 +134,7 @@ class KeyboardView(context: Context, private val model: TouchModel) : View(conte
         return true
     }
 
-    private fun flash(hit: Hit) {
-        when (hit) {
-            is Hit.Letter -> { flashChar = hit.char; flashId = null }
-            is Hit.Special -> { flashId = hit.id; flashChar = null }
-        }
-        invalidate()
-    }
-
     private fun clearFlashSoon() {
-        postDelayed({ flashChar = null; flashId = null; invalidate() }, 80)
+        postDelayed({ flashId = null; invalidate() }, 80)
     }
 }

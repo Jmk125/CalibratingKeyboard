@@ -11,12 +11,16 @@ import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import android.widget.TextView
 
 /** Setup screen: enable the keyboard, pick it, calibrate, test it. */
 class MainActivity : Activity() {
     private lateinit var store: ModelStore
     private lateinit var status: TextView
+    private lateinit var summary: TextView
+    private lateinit var preview: KeyboardView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -51,6 +55,20 @@ class MainActivity : Activity() {
         status = body("")
         col.addView(status)
 
+        col.addView(title("Your adjustments").apply { textSize = 18f; setPadding(0, pad, 0, 0) })
+        summary = body("")
+        col.addView(summary)
+        preview = KeyboardView(this, store.load(), store.theme).apply {
+            showLearned = true
+            interactive = false
+        }
+        col.addView(preview)
+        col.addView(CheckBox(this).apply {
+            text = "Exaggerate ×3 so small shifts are easier to see"
+            setOnCheckedChangeListener { _, on -> preview.exaggerate = if (on) 3.0 else 1.0 }
+        })
+        col.addView(body("Outlined boxes and dots show where each key's touch area now sits compared with where the key is drawn."))
+
         col.addView(CheckBox(this).apply {
             text = "Keep learning while I type (uses backspace corrections)"
             isChecked = store.passiveLearning
@@ -75,7 +93,16 @@ class MainActivity : Activity() {
     }
 
     private fun refreshStatus() {
-        val n = store.load().sampleCount.toInt()
+        val model = store.load()
+        val n = model.sampleCount.toInt()
         status.text = if (n == 0) "Not calibrated yet." else "Calibrated from $n taps."
+        preview.model = model
+        preview.theme = store.theme
+        preview.invalidate()
+        val (gx, gy) = model.globalOffset()
+        summary.text = if (n == 0) "Nothing learned yet. Calibrate, and your adjustments will show here." else
+            "On average your taps land ${(abs(gx) * 100).roundToInt()}% of a key ${if (gx >= 0) "right" else "left"} " +
+                "and ${(abs(gy) * 100).roundToInt()}% of a key ${if (gy >= 0) "below" else "above"} where the keys are drawn. " +
+                "The keyboard has moved its touch areas to match."
     }
 }

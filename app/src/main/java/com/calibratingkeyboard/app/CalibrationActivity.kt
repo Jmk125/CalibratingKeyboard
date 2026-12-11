@@ -12,7 +12,7 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.calibratingkeyboard.core.CalibrationSession
-import com.calibratingkeyboard.core.Hit
+import com.calibratingkeyboard.core.KeyShape
 import com.calibratingkeyboard.core.TouchModel
 
 /**
@@ -45,9 +45,9 @@ class CalibrationActivity : Activity(), KeyboardView.Listener {
             typeface = Typeface.DEFAULT_BOLD
         })
         root.addView(TextView(this).apply {
-            text = "Tap each highlighted letter the way you normally would — don't try to correct " +
-                "for the screen. Hold the phone how you usually type. The red dots show where the " +
-                "keyboard now expects your taps for each key."
+            text = "Tap each highlighted key — letters, spaces, commas and full stops — the way you " +
+                "normally would. Don't try to correct for the screen; hold the phone how you usually " +
+                "type. The outlines and dots show where the keyboard now expects your taps."
             setPadding(0, pad / 2, 0, pad)
         })
 
@@ -80,7 +80,7 @@ class CalibrationActivity : Activity(), KeyboardView.Listener {
         // Push the keyboard to the bottom like a real one.
         root.addView(android.view.View(this), LinearLayout.LayoutParams(0, 0, 1f))
 
-        keyboard = KeyboardView(this, model).apply {
+        keyboard = KeyboardView(this, model, store.theme).apply {
             listener = this@CalibrationActivity
             showLearned = true
         }
@@ -92,13 +92,13 @@ class CalibrationActivity : Activity(), KeyboardView.Listener {
         refresh()
     }
 
-    override fun onKeyDown(pointerId: Int, hit: Hit, ux: Double, uy: Double) {
+    override fun onKeyDown(pointerId: Int, key: KeyShape, ux: Double, uy: Double) {
         // Only the position matters here, not what the keyboard thought it was.
         session.onTouch(ux, uy)
         refresh()
     }
 
-    override fun onKeyUp(pointerId: Int, hit: Hit) {}
+    override fun onKeyUp(pointerId: Int, key: KeyShape) {}
 
     private fun refresh() {
         val s = SpannableString(session.phrase)

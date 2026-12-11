@@ -21,7 +21,7 @@ moves B's hit area toward where you actually tap.
 
 - `core/` — pure Kotlin (no Android): layout geometry, the touch model, decoder, calibration
   session, passive learner. Unit-tested, including a simulated sloppy typist.
-- `app/` — Android: the `InputMethodService`, keyboard view, calibration screen, setup screen.
+- `app/` — Android: the `InputMethodService` (letters, symbols and more-symbols layers, settings panel, themes), keyboard view, calibration screen, setup screen.
 
 ## Build & run
 
@@ -35,8 +35,7 @@ choose it → **Calibrate**.
 
 ## Known limitations / ideas
 
-- Letters only learn; space/shift/backspace/enter/`,`/`.` are fixed rectangles. Taps that
-  drift from the bottom letter row into the bottom row are not corrected yet.
-- No autocorrect, suggestions, numbers/symbols layer or long-press yet.
+- Space, punctuation, enter and the edge keys learn too, but shift/backspace/enter only through your overall bias (they are not in the calibration phrases).
+- No autocorrect, suggestions or long-press yet.
 - Next: per-key spread (wider zones for sloppier keys), using a dictionary to resolve
   ambiguous taps, separate profiles for one-handed/two-handed typing and landscape.
