@@ -56,9 +56,11 @@ class MainActivity : Activity() {
         status = body("")
         col.addView(status)
         col.addView(body("4. Test it: type a few fresh phrases and see how many mistakes calibration saves versus a regular keyboard."))
-        col.addView(button("Run typing test") {
-            startActivity(Intent(this, TypingTestActivity::class.java))
-        })
+        for ((label, taps) in listOf("Quick test (~150 taps)" to 150, "Standard test (~500 taps)" to 500, "Large test (~1,200 taps)" to 1200)) {
+            col.addView(button(label) {
+                startActivity(Intent(this, TypingTestActivity::class.java).putExtra(TypingTestActivity.EXTRA_TAPS, taps))
+            })
+        }
         history = body("")
         col.addView(history)
 

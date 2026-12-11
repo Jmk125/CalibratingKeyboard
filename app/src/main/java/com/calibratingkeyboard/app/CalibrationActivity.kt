@@ -62,7 +62,7 @@ class CalibrationActivity : Activity(), KeyboardView.Listener {
                 text = "Test it"
                 setOnClickListener {
                     store.save(model)
-                    startActivity(Intent(this@CalibrationActivity, TypingTestActivity::class.java))
+                    startActivity(Intent(this@CalibrationActivity, TypingTestActivity::class.java).putExtra(TypingTestActivity.EXTRA_TAPS, 150))
                     finish()
                 }
             })

@@ -50,6 +50,16 @@ class CoreTest {
         assertEquals(c.regularMistakes - c.calibratedMistakes, c.fixed - c.introduced)
     }
 
+    @Test fun testLengthsReachTheirTarget() {
+        for (target in listOf(150, 500, 1200)) {
+            val t = TypingTest.ofLength(target, seed = 3)
+            assertTrue(t.totalTaps >= target && t.totalTaps < target + 60, "target $target got ${t.totalTaps}")
+            var n = 0
+            while (!t.finished) { t.onTouch(1.0, 1.0); n++ }
+            assertEquals(t.totalTaps, n)
+        }
+    }
+
     @Test fun layoutHasAll26Letters() {
         assertEquals(26, KeyboardLayout.letters.size)
         assertEquals(26, KeyboardLayout.letters.map { it.char!! }.toSet().size)

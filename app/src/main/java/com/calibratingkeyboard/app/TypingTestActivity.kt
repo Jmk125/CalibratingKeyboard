@@ -27,6 +27,8 @@ class TypingTestActivity : Activity(), KeyboardView.Listener {
     private lateinit var root: LinearLayout
     private lateinit var phraseView: TextView
     private lateinit var statusView: TextView
+    companion object { const val EXTRA_TAPS = "taps" }
+
     private val pad get() = (16 * resources.displayMetrics.density).toInt()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -37,14 +39,14 @@ class TypingTestActivity : Activity(), KeyboardView.Listener {
     }
 
     private fun start() {
-        test = TypingTest()
+        test = TypingTest.ofLength(intent.getIntExtra(EXTRA_TAPS, 150))
         root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
         val top = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(pad, pad, pad, pad)
         }
-        top.addView(TextView(this).apply { text = "Typing test"; textSize = 24f; typeface = Typeface.DEFAULT_BOLD })
+        top.addView(TextView(this).apply { text = "Typing test (about ${intent.getIntExtra(EXTRA_TAPS, 150)} taps)"; textSize = 24f; typeface = Typeface.DEFAULT_BOLD })
         top.addView(TextView(this).apply {
             text = "Type the highlighted letters as you normally would. Nothing is learned from this " +
                 "test, and the keyboard shows no adjustments. At the end we replay your exact taps on " +

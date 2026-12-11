@@ -76,6 +76,50 @@ class TypingTest(phrases: List<String> = defaultPhrases(), seed: Long = System.n
             "just wait, the boxes should arrive soon.",
         )
 
+        /** A test of at least [targetTaps] taps, drawn from a pool of everyday sentences (repeating only if needed). */
+        fun ofLength(targetTaps: Int, seed: Long = System.nanoTime()): TypingTest {
+            val rnd = kotlin.random.Random(seed)
+            val chosen = ArrayList<String>()
+            var taps = 0
+            while (taps < targetTaps) {
+                for (p in pool.shuffled(rnd)) {
+                    chosen += p
+                    taps += p.count { targetId(it.lowercaseChar()) != null }
+                    if (taps >= targetTaps) break
+                }
+            }
+            return TypingTest(chosen, seed)
+        }
+
+        private val pool = defaultPhrases() + listOf(
+            "i think we should leave early, before the rain starts.",
+            "could you pick up some bread, milk, and eggs.",
+            "the meeting moved to tuesday at nine.",
+            "thanks so much for helping me yesterday.",
+            "she quickly packed her bags and left.",
+            "what time does the next bus arrive.",
+            "my phone is almost out of battery.",
+            "let me know if anything changes, okay.",
+            "we found a small cafe near the old bridge.",
+            "he jumped over the fence and ran away.",
+            "i will call you back in a few minutes.",
+            "the weather is nice today, so let us walk.",
+            "do you want to grab lunch around noon.",
+            "please remember to lock the door when you go.",
+            "this is a great way to practice typing.",
+            "four zebras quietly vexed the jolly king.",
+            "every morning, we walk the dog by the lake.",
+            "she sold seashells by the shore, quite happily.",
+            "no worries, i can handle that tomorrow.",
+            "just checking in to see how you are doing.",
+            "my favorite movie starts at seven tonight.",
+            "the package should be here by next week.",
+            "i forgot my keys, so i had to wait outside.",
+            "can we reschedule for later this afternoon.",
+            "good luck on your exam, you will do well.",
+            "please bring a jacket, it gets cold at night.",
+        )
+
         fun compare(taps: List<Tap>, calibrated: TouchModel, regular: TouchModel = TouchModel()): Comparison {
             val reg = KeyboardDecoder(regular)
             val cal = KeyboardDecoder(calibrated)
